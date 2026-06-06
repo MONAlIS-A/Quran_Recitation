@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qari24/7 AI - Word by Word Precision Mode</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f4f8; text-align: center; padding: 20px; }
+        .container { max-width: 850px; margin: 0 auto; background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        h1 { color: #2c3e50; margin-bottom: 5px; font-family: sans-serif; }
+        .status { font-weight: bold; padding: 6px 14px; border-radius: 20px; display: inline-block; margin-bottom: 25px; font-size: 14px; font-family: sans-serif; }
+        .disconnected { background-color: #ffebee; color: #c62828; }
+        .connected { background-color: #e8f5e9; color: #2e7d32; }
+        
+        .mushaf-container { border: 2px solid #e2e8f0; border-radius: 12px; padding: 35px; margin: 25px 0; background-color: #fdfdfd; direction: rtl; line-height: 2.8; text-align: center; }
+        
+        .ayah-block { display: inline; font-size: 30px; font-family: 'Traditional Arabic', serif; color: #2d3748; transition: all 0.3s ease; }
+        
+        /* ডিফল্ট শব্দগুলো হালকা থাকবে */
+        .word { display: inline-block; margin: 0 4px; padding: 2px 8px; border-radius: 6px; color: #4a5568; transition: all 0.2s; }
+        .ayah-number { color: #3498db; font-size: 20px; margin-right: 10px; font-weight: bold; }
+        
+        .correct { background-color: #2ecc71 !important; color: white !important; font-weight: bold; box-shadow: 0 2px 5px rgba(46,204,113,0.3); }
+        .minor_mistake { background-color: #f39c12 !important; color: white !important; }
+        .major_mistake { background-color: #e74c3c !important; color: white !important; }
+        .madd { text-decoration: underline wavy #9b59b6 3px; text-underline-offset: 8px; }
+        
+        .speaking-glow, .partial { 
+            background-color: #e0f2fe !important; 
+            color: #0369a1 !important;
+            border-bottom: 3px solid #38bdf8;
+            border-radius: 6px;
+            animation: pulse-glow 1s infinite;
+        }
+        @keyframes pulse-glow {
+            0% { opacity: 0.7; box-shadow: 0 0 0 rgba(56,189,248,0); }
+            50% { opacity: 1; box-shadow: 0 2px 10px rgba(56,189,248,0.5); }
+            100% { opacity: 0.7; box-shadow: 0 0 0 rgba(56,189,248,0); }
+        }
+        
+        .btn-group { display: flex; justify-content: center; gap: 15px; margin-top: 20px; }
+        button { border: none; padding: 14px 35px; font-size: 16px; border-radius: 30px; cursor: pointer; font-weight: bold; transition: all 0.2s; font-family: sans-serif; }
+        #startBtn { background-color: #27ae60; color: white; box-shadow: 0 4px 10px rgba(39,174,96,0.3); }
+        #stopBtn { background-color: #e74c3c; color: white; box-shadow: 0 4px 10px rgba(231,76,60,0.3); }
+        button:disabled { background-color: #bdc3c7 !important; cursor: not-allowed; box-shadow: none !important; }
+        
+        #log { font-family: monospace; background: #1e293b; color: #38bdf8; padding: 12px; border-radius: 8px; text-align: left; max-height: 100px; overflow-y: auto; font-size: 12px; margin-top: 25px; direction: ltr; }
+        
+        /* Accuracy and Toast Styles */
+        .stats-container { display: flex; justify-content: space-around; margin-bottom: 20px; background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .stat-box { font-size: 18px; font-weight: bold; color: #334155; }
+        .stat-value { color: #2563eb; font-size: 24px; }
+        
+        .word { position: relative; display: inline-block; margin: 0 4px; padding: 2px 8px; border-radius: 6px; color: #4a5568; transition: all 0.2s; }
+        .word[data-accuracy]::after {
+            content: attr(data-accuracy);
+            display: block;
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+            margin-top: 2px;
+            font-family: sans-serif;
+            font-weight: bold;
+        }
+
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { background: #ef4444; color: white; padding: 15px 25px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-weight: bold; opacity: 0; transform: translateX(100%); transition: all 0.3s ease; }
+        .toast.show { opacity: 1; transform: translateX(0); }
+        
+        #finalResultModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 40px; border-radius: 16px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-width: 400px; }
+        .modal-content h2 { color: #2c3e50; margin-top: 0; }
+        .modal-content .final-accuracy { font-size: 48px; color: #27ae60; font-weight: bold; margin: 20px 0; }
+        .modal-content button { background: #3498db; color: white; padding: 10px 20px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div id="finalResultModal">
+    <div class="modal-content">
+        <h2>Recitation Session Ended</h2>
+        <p>Your Total Accuracy</p>
+        <div class="final-accuracy" id="finalAccuracyDisplay">0%</div>
+        <button onclick="document.getElementById('finalResultModal').style.display='none'">Close</button>
+    </div>
+</div>
+
+<div class="container">
+    <h1>Qari24/7 AI Engine - Word by Word Precision</h1>
+    <div id="statusBtn" class="status disconnected">Disconnected</div>
+    
+    <div class="stats-container">
+        <div class="stat-box">Live Accuracy: <span class="stat-value" id="liveAccuracy">100%</span></div>
+        <div class="stat-box">Words: <span class="stat-value" id="wordsCount">0</span></div>
+    </div>
+    
+    <div class="controls" style="margin-bottom: 20px;">
+        <select id="surahSelect" style="padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; width: 80%; max-width: 400px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+            <option value="">Loading Surahs...</option>
+        </select>
+    </div>
+
+    <div class="mushaf-container" id="mushaf"></div>
+
+    <div class="btn-group">
+        <button id="startBtn">Start Recitation</button>
+        <button id="stopBtn" disabled>Stop Recitation</button>
+    </div>
+    
+    <div id="log">Logs initialized...</div>
+</div>
+
+<script>
+    let ws;
+    let audioContext;
+    let processor;
+    let globalStream;
+    let currentActiveAyahIdx = 0;
+    let totalWordsEvaluated = 0;
+    let totalScore = 0;
+
+    let surahHandshake = {
+        action: "start_session",
+        surah_number: 1,
+        full_surah_ayahs: []
+    };
+
+    const surahSelect = document.getElementById('surahSelect');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusBtn = document.getElementById('statusBtn');
+    const mushafDiv = document.getElementById('mushaf');
+    const logDiv = document.getElementById('log');
+
+    function log(msg) { logDiv.innerHTML += `<br>> ${msg}`; logDiv.scrollTop = logDiv.scrollHeight; }
+
+    async function loadSurahList() {
+        try {
+            const res = await fetch('https://api.alquran.cloud/v1/surah');
+            const json = await res.json();
+            if (json.code === 200) {
+                surahSelect.innerHTML = '';
+                json.data.forEach(s => {
+                    const option = document.createElement('option');
+                    option.value = s.number;
+                    option.textContent = `${s.number}. ${s.englishName} - ${s.name}`;
+                    surahSelect.appendChild(option);
+                });
+                
+                await loadSurah(1); // Default to Al-Fatihah
+            }
+        } catch(e) {
+            log('Error loading surah list: ' + e);
+        }
+    }
+
+    async function loadSurah(number) {
+        try {
+            if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+                ws.close();
+            }
+            startBtn.disabled = true;
+            surahSelect.disabled = true;
+            log(`Loading Surah ${number}...`);
+            
+            // Call prepare-surah API
+            let prepared = false;
+            while (!prepared) {
+                const prepRes = await fetch(`http://localhost:8000/api/prepare-surah/${number}`);
+                const prepJson = await prepRes.json();
+                if (prepJson.status === "ready") {
+                    prepared = true;
+                    log(`Acoustic Reference Database for Surah ${number} is ready!`);
+                } else {
+                    log(`Generating Acoustic Tajweed Memory... please wait...`);
+                    await new Promise(r => setTimeout(r, 2000));
+                }
+            }
+            
+            const res = await fetch(`https://api.alquran.cloud/v1/surah/${number}`);
+            const json = await res.json();
+            
+            if (json.code === 200) {
+                surahHandshake.surah_number = parseInt(number);
+                surahHandshake.full_surah_ayahs = json.data.ayahs.map(a => ({
+                    ayah_number: a.numberInSurah,
+                    text: a.text.replace(/\n/g, ' '),
+                    expected_madd_indices: [] 
+                }));
+                currentActiveAyahIdx = 0;
+                renderSurah();
+                log(`Surah ${json.data.englishName} loaded successfully.`);
+                startBtn.disabled = false;
+            }
+        } catch(e) {
+            log('Error loading surah details: ' + e);
+        } finally {
+            surahSelect.disabled = false;
+        }
+    }
+
+    surahSelect.addEventListener('change', (e) => {
+        loadSurah(e.target.value);
+    });
+
+    function renderSurah() {
+        mushafDiv.innerHTML = '';
+        surahHandshake.full_surah_ayahs.forEach((ayah, index) => {
+            let spanBlock = document.createElement('span');
+            spanBlock.className = 'ayah-block';
+            spanBlock.id = `ayah-block-${index}`;
+
+            let numSpan = document.createElement('span');
+            numSpan.className = 'ayah-number';
+            numSpan.innerText = `(${ayah.ayah_number}) `;
+            spanBlock.appendChild(numSpan);
+
+            let words = ayah.text.split(' ');
+            words.forEach((word, wIdx) => {
+                spanBlock.innerHTML += `<span class="word" id="word-${ayah.ayah_number}-${wIdx}">${word}</span> `;
+            });
+
+            mushafDiv.appendChild(spanBlock);
+        });
+    }
+
+    function selectAyah(index, manualClick = false) {
+        if (index >= surahHandshake.full_surah_ayahs.length) return;
+        currentActiveAyahIdx = index;
+    }
+
+    function resetWordColors(ayahNum) {
+        const words = document.querySelectorAll(`[id^="word-${ayahNum}-"]`);
+        words.forEach(w => w.className = 'word');
+    }
+
+    loadSurahList();
+
+    startBtn.addEventListener('click', async () => {
+        // Reset stats
+        totalWordsEvaluated = 0;
+        totalScore = 0;
+        document.getElementById('liveAccuracy').innerText = `100%`;
+        document.getElementById('wordsCount').innerText = `0`;
+        
+        log("Connecting to WebSocket...");
+        ws = new WebSocket('ws://localhost:8000/recitation-stream');
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => {
+            statusBtn.className = "status connected";
+            statusBtn.innerText = "Connected & Active";
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            
+            ws.send(JSON.stringify(surahHandshake));
+            selectAyah(currentActiveAyahIdx, true);
+            startAudioRecording();
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === "system_message") {
+                showToast(data.message);
+                log(`<span style="color:red">SYSTEM: ${data.message}</span>`);
+                return;
+            }
+
+            if (data.type === "voice_onset") {
+                const targetWordElement = document.getElementById(`word-${data.ayah_number}-${data.word_index}`);
+                if (targetWordElement && !targetWordElement.classList.contains('correct')) {
+                    targetWordElement.classList.add('speaking-glow');
+                }
+                return;
+            }
+            
+            if (data.detected_ayah_idx !== undefined && data.detected_ayah_idx !== currentActiveAyahIdx) {
+                selectAyah(data.detected_ayah_idx, false);
+            }
+            
+            // Remove previous glows before applying new state
+            document.querySelectorAll('.speaking-glow').forEach(el => el.classList.remove('speaking-glow'));
+            
+            // শুধুমাত্র নির্দিষ্ট অ্যালাইনড শব্দগুলো হাইলাইট হবে, অন্যগুলো টাচ করবে না
+            if (data.alignments) {
+                data.alignments.forEach(align => {
+                    const targetWordElement = document.getElementById(`word-${data.ayah_number}-${align.word_index}`);
+                    if (targetWordElement) {
+                        let newClassName = `word ${align.status}`;
+                        if (align.has_madd) {
+                            newClassName += ' madd';
+                        }
+                        targetWordElement.className = newClassName;
+                        log(`Word Highlighted: ${align.word_text} -> ${align.status} (Madd: ${align.has_madd})`);
+                    }
+                });
+            } else if (data.type === "word_assessment" || (data.status && data.word_index !== undefined)) {
+                const targetWordElement = document.getElementById(`word-${data.ayah_number}-${data.word_index}`);
+                if (targetWordElement) {
+                    let newClassName = `word ${data.status}`;
+                    targetWordElement.className = newClassName;
+                    if (data.accuracy !== undefined) {
+                        targetWordElement.setAttribute('data-accuracy', data.accuracy);
+                        
+                        // Update stats
+                        if (!targetWordElement.dataset.evaluated) {
+                            targetWordElement.dataset.evaluated = "true";
+                            totalWordsEvaluated++;
+                            totalScore += data.accuracy;
+                            updateStats();
+                        } else {
+                            // If re-evaluated (e.g. partial to final), update score
+                            let oldAcc = parseFloat(targetWordElement.dataset.lastAcc || 0);
+                            totalScore = totalScore - oldAcc + data.accuracy;
+                            updateStats();
+                        }
+                        targetWordElement.dataset.lastAcc = data.accuracy;
+                    }
+                    log(`Word Highlighted: ${data.word_text} -> ${data.status}`);
+                }
+            }
+            
+            // Re-apply glow to the next active word if they are still speaking
+            if (data.is_final === false && data.active_word_index !== undefined) {
+                const nextWord = document.getElementById(`word-${data.ayah_number}-${data.active_word_index}`);
+                if (nextWord && !nextWord.classList.contains('correct') && !nextWord.classList.contains('minor_mistake') && !nextWord.classList.contains('major_mistake')) {
+                    nextWord.classList.add('speaking-glow');
+                }
+            }
+        };
+
+        ws.onclose = () => { resetUI(); };
+    });
+
+    stopBtn.addEventListener('click', () => { if (ws) ws.close(); });
+
+    function updateStats() {
+        if (totalWordsEvaluated > 0) {
+            let accuracy = ((totalScore / totalWordsEvaluated) * 100).toFixed(1);
+            document.getElementById('liveAccuracy').innerText = `${accuracy}%`;
+            document.getElementById('wordsCount').innerText = totalWordsEvaluated;
+        }
+    }
+
+    function showToast(message) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerText = message;
+        container.appendChild(toast);
+        
+        setTimeout(() => toast.classList.add('show'), 10);
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 5000);
+    }
+
+    function resetUI() {
+        statusBtn.className = "status disconnected";
+        statusBtn.innerText = "Disconnected";
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        log("Stream Stopped.");
+        stopAudio();
+        
+        if (totalWordsEvaluated > 0) {
+            let finalAcc = ((totalScore / totalWordsEvaluated) * 100).toFixed(1);
+            document.getElementById('finalAccuracyDisplay').innerText = `${finalAcc}%`;
+            document.getElementById('finalResultModal').style.display = 'flex';
+        }
+    }
+
+    async function startAudioRecording() {
+        try {
+            globalStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            let input = audioContext.createMediaStreamSource(globalStream);
+            processor = audioContext.createScriptProcessor(1024, 1, 1);
+            
+            input.connect(processor);
+            processor.connect(audioContext.destination);
+
+            processor.onaudioprocess = (e) => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    let inputData = e.inputBuffer.getChannelData(0);
+                    let pcmData = convertFloat32To16BitPCM(inputData);
+                    ws.send(pcmData);
+                }
+            };
+        } catch (err) { log("Microphone error: " + err); }
+    }
+
+    function convertFloat32To16BitPCM(input) {
+        let buffer = new ArrayBuffer(input.length * 2);
+        let view = new DataView(buffer);
+        let offset = 0;
+        for (let i = 0; i < input.length; i++, offset += 2) {
+            let s = Math.max(-1, Math.min(1, input[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        return buffer;
+    }
+
+    function stopAudio() {
+        if (processor) processor.disconnect();
+        if (audioContext) audioContext.close();
+        if (globalStream) globalStream.getTracks().forEach(track => track.stop());
+    }
+</script>
+</body>
+</html>
