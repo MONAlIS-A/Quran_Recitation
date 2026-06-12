@@ -186,7 +186,7 @@
                 surahHandshake.surah_number = parseInt(number);
                 surahHandshake.full_surah_ayahs = json.data.ayahs.map(a => ({
                     ayah_number: a.numberInSurah,
-                    text: a.text.replace(/\n/g, ' '),
+                    text: a.text.replace(/\n/g, ' ').replace(/[\u200a\u200b\u200c\u200d\u2060\u0640]/g, ''),
                     expected_madd_indices: [] 
                 }));
                 currentActiveAyahIdx = 0;
